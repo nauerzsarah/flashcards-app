@@ -6,45 +6,43 @@ let flipped = false;
 let lang = "English";
 
 // 🔥 LOAD + LOCAL STORAGE
-async function loadData(selectedLang) {
-  lang = selectedLang;
+function parseCSV(text) {
+  const lines = text
+    .split("\n")
+    .map(l => l.trim())
+    .filter(Boolean);
 
-  const saved = localStorage.getItem("srs_" + lang);
-  const savedData = saved ? JSON.parse(saved) : null;
+  const result = [];
 
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+
+    // suporta vírgulas dentro de aspas
+    const cols = line.match(/(".*?"|[^",]+)(?=\s*,|\s*$)/g);
+
+    if (!cols) continue;
+
+    result.push({
+      id: cols[0]?.replace(/"/g, ""),
+      front: cols[1]?.replace(/"/g, ""),
+      back: cols[2]?.replace(/"/g, ""),
+      example: cols[3]?.replace(/"/g, ""),
+      level: cols[4]?.replace(/"/g, "")
+    });
+  }
+
+  return result;
+}
+
+async function loadData(lang) {
   const url = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&sheet=${lang}`;
 
   const res = await fetch(url);
   const text = await res.text();
 
-  const rows = text.split("\n").map(r => r.trim()).filter(Boolean);
+  cards = parseCSV(text);
 
-  const parsed = rows.slice(1).map((row, i) => {
-    const cols = row.split(",");
-
-    const base = {
-      id: cols[0] || i,
-      front: cols[1],
-      back: cols[2],
-      example: cols[3],
-      level: cols[4],
-
-      ease: 2.5,
-      interval: 0,
-      due: Date.now()
-    };
-
-    // restaurar progresso se existir
-    if (savedData && savedData[base.id]) {
-      return { ...base, ...savedData[base.id] };
-    }
-
-    return base;
-  });
-
-  cards = parsed;
-
-  saveProgress();
+  current = null;
   nextCard();
 }
 
@@ -138,6 +136,8 @@ function nextCard() {
 
 // 🔥 idioma
 document.getElementById("lang").addEventListener("change", (e) => {
+  index = 0;
+  current = null;
   loadData(e.target.value);
 });
 
